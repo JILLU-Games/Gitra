@@ -89,7 +89,7 @@ export function Footer({ branding, viewer, origin }: FooterProps) {
                   </a>
                 </li>
                 <li>
-                  <a href={viewer ? "/" : "/#repositories"} className={LINK_CLASS}>
+                  <a href="/repositories" className={LINK_CLASS}>
                     Repositories
                   </a>
                 </li>

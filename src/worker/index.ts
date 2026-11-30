@@ -226,6 +226,108 @@ app.get("/explore", async (c) => {
   );
 });
 
+app.get("/repositories", async (c) => {
+  if (!import.meta.env.PROD) {
+    await ensureDemoWorkspaceOnPublicEntry(c);
+  }
+  const [viewer, branding] = await Promise.all([loadViewer(c), loadSiteBranding(c.env)]);
+  const origin = resolveRequestOrigin(c);
+  const initialQuery = (c.req.query("q") ?? "").trim().slice(0, 80);
+  const initialNamespace = (c.req.query("ns") ?? "all").trim().slice(0, 40) || "all";
+  const initialLanguage = (c.req.query("lang") ?? "all").trim().slice(0, 40) || "all";
+  const rawSort = (c.req.query("sort") ?? "updated").trim();
+  const initialSort = rawSort === "name" ? "name" : "updated";
+  const rawScope = (c.req.query("scope") ?? "").trim();
+  const initialScope =
+    rawScope === "all" || rawScope === "mine" || rawScope === "public" ? rawScope : undefined;
+
+  const execCtx = workerExecutionContext(c);
+  const publicRows = await listPublicRepositoriesWithNamespaces(c.var.db);
+
+  if (!viewer) {
+    const publicMeta = await listRepositoryMetaMap(
+      c.env.DB,
+      publicRows.map((row) => row.repository.id)
+    );
+    const publicRepositories = await enrichRepositoriesWithMetadata({
+      env: c.env,
+      req: c.req.raw,
+      ctx: execCtx,
+      limiter: c.var.limiter,
+      log: c.var.logFor({ service: "RepositoriesPage" }),
+      rows: publicRows,
+      metaMap: publicMeta,
+    });
+
+    return renderUiDocumentResponse(
+      c.env,
+      "repositories",
+      {
+        signedIn: false,
+        origin,
+        repositories: [],
+        publicRepositories,
+        initialQuery,
+        initialNamespace,
+        initialLanguage,
+        initialSort,
+        initialScope: "public",
+      },
+      { failureBody: "Failed to render page\n", viewer: null, branding, origin }
+    );
+  }
+
+  const repositoryRows = await listRepositoriesForUser(c.var.db, viewer.userId);
+  const allRepoIds = Array.from(
+    new Set([
+      ...publicRows.map((row) => row.repository.id),
+      ...repositoryRows.map((row) => row.repository.id),
+    ])
+  );
+  const repoMeta = await listRepositoryMetaMap(c.env.DB, allRepoIds);
+  const sharedDerived = new Map<string, RepoDerivedSummary>();
+  const reposLog = c.var.logFor({ service: "RepositoriesPage" });
+  const publicRepositories = await enrichRepositoriesWithMetadata({
+    env: c.env,
+    req: c.req.raw,
+    ctx: execCtx,
+    limiter: c.var.limiter,
+    log: reposLog,
+    rows: publicRows,
+    metaMap: repoMeta,
+    sharedDerived,
+  });
+  const repositories = await enrichRepositoriesWithMetadata({
+    env: c.env,
+    req: c.req.raw,
+    ctx: execCtx,
+    limiter: c.var.limiter,
+    log: reposLog,
+    rows: repositoryRows,
+    metaMap: repoMeta,
+    sharedDerived,
+  });
+
+  return renderUiDocumentResponse(
+    c.env,
+    "repositories",
+    {
+      signedIn: true,
+      origin,
+      primaryNamespaceSlug: viewer.primaryNamespaceSlug,
+      viewerRole: viewer.role,
+      repositories,
+      publicRepositories,
+      initialQuery,
+      initialNamespace,
+      initialLanguage,
+      initialSort,
+      initialScope,
+    },
+    { failureBody: "Failed to render page\n", viewer, branding, origin }
+  );
+});
+
 app.get("/namespaces", async (c) => {
   if (!import.meta.env.PROD) {
     await ensureDemoWorkspaceOnPublicEntry(c);
@@ -291,7 +393,9 @@ function wantsJsonErrorResponse(c: AppContext): boolean {
     pathname.endsWith("/info/refs") ||
     pathname.endsWith("/git-upload-pack") ||
     pathname.endsWith("/git-receive-pack") ||
-    /\/admin\/(status|storage|debug-state|compaction|pack-refs|refs-kv|purge)$/.test(pathname)
+    /^\/[^/]+\/[^/]+\/admin\/(status|storage|debug-state|compaction|pack-refs|refs-kv|purge)$/.test(
+      pathname
+    )
   ) {
     return true;
   }

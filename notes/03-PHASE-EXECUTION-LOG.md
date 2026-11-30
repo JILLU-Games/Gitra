@@ -1,21 +1,97 @@
 # 03 · Phase Execution & Scope-Lock Log
 
-**Current Progress:** `5 / 5` update phases implemented (`Phase 01`, `Phase 02`, `Phase 03`, `Phase 04`, `Phase 05` Completed on **2026-11-26** — `21 / 21` findings resolved)  
-**Next Active Phase:** _None — All Planned Remediation Phases Complete_  
-**Total Remaining Phases:** **0** (`100%` complete)
+**Cycle 1 Archive Status:** `5 / 5` phases **COMPLETED** (`2026-11-26` — `F-01`–`F-21` resolved + compact `/repositories` directory live)  
+**Active Cycle:** **Cycle 2 — Admin Workspace R2 / S3 Storage Management (`S-01`–`S-08`)**  
+**Cycle 2 Progress:** `3 / 3` implementation phases completed (**`Cycle 2 · Phase 03` `COMPLETED 2026-11-30`** — **All Cycle 2 Phases Done**)  
+**Next Active Phase:** `NONE` — Cycle 1 (`5 / 5`) + Cycle 2 (`3 / 3`) **100% Completed**  
+**Remaining Implementation Phases (`0`):** None (awaiting next user feature request or phase assignment)
 
 ---
 
 ## Global Anti-Drift & Scope-Lock Rules
 
-1. Execute **one phase at a time** in strict order (`01 → 02 → 03 → 04 → 05`).
-2. Before modifying any file, verify the file path is explicitly inside that phase's **Allowed Paths** in `notes/01-PRODUCTION-FIX-PATCH-SPEC.md`.
-3. Never alter, rename, refactor, or restyle unrelated features/UI outside the active phase's Scope Lock.
+1. Execute **one phase at a time** in strict order (`Cycle 2: Phase 01 → Phase 02 → Phase 03`).
+2. Before modifying any file, verify the file path is explicitly inside that phase's **Allowed Paths** in `notes/01-PRODUCTION-FIX-PATCH-SPEC.md` and `notes/STORAGE-FORENSIC-AUDIT-REPORT.md`.
+3. Never alter, rename, refactor, or restyle unrelated features/UI outside the active phase's Scope Lock (**Settings pages `/admin/settings` MUST remain untouched**).
 4. After each phase passes its verification gate, update this log immediately (`Status`, `Changed Files`, `Added/Fixed Features`, `Next Phase`).
 
 ---
 
-## Phase Ledger
+## Cycle 2 Phase Ledger
+
+### Cycle 2 · Phase 00 — Updated Baseline Freeze & R2/S3 Forensic Audit
+
+- **Status:** `COMPLETED` (`2026-11-30`)
+- **What Was Done:**
+  - Froze latest codebase state (post-Cycle 1 `Phase 01`–`05` + compact `/repositories` directory update) via live read-only commands (`format:check`, `typecheck`, `test`, `build`, node tests, `test:workers`).
+  - Audited live D1 schema/bootstrap/DAL, HKDF/AES-GCM session vault, Workers `Limiter`/subrequest budget, R2 key layout (`do/`, `site-assets/`), `AdminSettingsLayout` navigation, `AdminSettingsPage`, and `wantsJsonErrorResponse` regex.
+  - Documented `8` verified Cycle 2 findings (`S-01`–`S-08`), exact scope locks, error matrix, and 3-phase implementation roadmap across `notes/`.
+- **Files Created/Updated:** `notes/STORAGE-FORENSIC-AUDIT-REPORT.md` (new), `notes/00-BASELINE-FREEZE-AND-INDEX.md`, `notes/01-PRODUCTION-FIX-PATCH-SPEC.md`, `notes/02-PHASED-UPDATE-ROADMAP.md`, `notes/03-PHASE-EXECUTION-LOG.md`, `notes/04-ERROR-HANDLING-INVENTORY.md`, `notes/05-ACTUAL-IMPLEMENTATION-STATUS.md` (**zero `src/` application code modified**).
+- **Verified Baseline Snapshot (`2026-11-30`):** `format:check` PASS, `typecheck` PASS, `npm run test` PASS (`15/15`, `86/86`), `npm run build` PASS, node suites (`repositories-directory`, `phase04-ui-pwa`, `cf-auto-deploy`, `cloudflare-tier`) PASS (`25` tests, `22` subtests), `test:workers` `59/60` suites (`357/358` tests) in parallel run + `test/phase03-web-git.worker.test.ts` PASS standalone (`2168ms`, parallel run hit default `5000ms` timeout).
+
+### Cycle 2 · Phase 01 — D1 `storage_accounts`, AES-GCM Vault & Zero-Dep S3v4 / R2 Client
+
+- **Status:** `COMPLETED` (`2026-11-30`)
+- **Target Findings:** `S-01`, `S-02`, `S-03` Core, `S-08`
+- **Features/Fixes Implemented & Post-Patch Audited (`001`):**
+  - **`S-01`:** Added `src/worker/db/d1/schema/storageAccounts.ts` (exported in `schema/index.ts`), generated Drizzle migration `drizzle/d1/0004_cultured_molly_hayes.sql` + `meta/_journal.json` / `0004_snapshot.json` via `npm run db:generate:d1`, synced `storage_accounts` DDL + `0004` migration marker into both fresh `BOOTSTRAP_STATEMENTS` and existing-DB `runSchemaCheck` in `src/worker/db/d1/bootstrap.ts`, and implemented full typed Drizzle DAL CRUD in `src/worker/db/d1/dal/storageAccounts.ts` (exported via `dal/index.ts`).
+  - **`S-01` + `S-08` Vault:** Implemented `src/worker/storage/crypto.ts` deriving an AES-256-GCM key via `HKDF(SHA-256)` from `loadSessionConfig(env)` with purpose `"goc-storage-credentials-v1"` (`goc_stsec_` prefix) and non-throwing tagged error handling (`decrypt_failed` -> `key_mismatch`, `missing_session_secret`) so dev ephemeral secret rotation never triggers unhandled `500` errors.
+  - **`S-02` + `S-03` Core:** Created browser-safe `src/shared/storage/accounts.ts` (SSRF endpoint validation blocking loopback, RFC1918, CGNAT/metadata IPs, complete `fe80::/10` IPv6 link-local range, embedded creds, query/hash; object/prefix traversal normalization; `isProtectedGitKey` / `isBrandAssetKey`; `maskAccessKeyId`; `formatStorageBytes`), `src/worker/storage/s3v4.ts` (WebCrypto AWS SigV4 header signing, presigned GET URLs, `buildS3RequestUrl` supporting sub-path/path-style/virtual-hosted endpoints, `htmlparser2` XML parsers for `ListObjectsV2`, `<Error>`, `DeleteResult`), and unified `src/worker/storage/client.ts` (built-in `env.REPO_BUCKET`, external R2, private S3/S3-compatible, and unsigned public S3/R2 buckets guarded by `Limiter.run`, `countSubrequest`, and `AbortSignal.timeout`).
+  - **001 Post-Patch Audit Fixes Applied:** Tightened `isDisallowedIpv6` in `accounts.ts` to cover the full `fe80::/10` block (`/^fe[89ab][0-9a-f]?:/`), fixed `buildS3RequestUrl` `basePath` leading slash stripping (`replace(/^\/+|\/+$/g, "")`) so sub-path endpoints never produce `//`, formatted `0004_snapshot.json`, and extended `test/d1-schema.worker.test.ts` with the pre-existing 5-table D1 upgrade branch check.
+- **Scope-Locked Touch Surface Verified:** `src/shared/storage/accounts.ts`, `src/worker/db/d1/{bootstrap.ts,dal/index.ts,dal/storageAccounts.ts,schema/index.ts,schema/storageAccounts.ts}`, `drizzle/d1/{0004_cultured_molly_hayes.sql,meta/0004_snapshot.json,meta/_journal.json}`, `src/worker/storage/{crypto.ts,s3v4.ts,client.ts}`, `test/{storage-accounts.test.ts,storage-s3v4.node-test.ts,d1-schema.worker.test.ts}`, `notes/*.md`. **Zero routes (`src/worker/routes/*`), Settings (`/admin/settings`), UI pages/islands, Git/DO engines, or deploy scripts touched.**
+- **Verification Gate Proof:**
+  - `npm run format:check`: **PASS** (`All matched files use Prettier code style!`)
+  - `npm run typecheck`: **PASS** (`0` errors)
+  - `npm run test` (`vitest.unit.config.ts`): **PASS** (`16/16` suites, `93/93` tests incl `test/storage-accounts.test.ts`)
+  - `npx --yes tsx --test test/storage-s3v4.node-test.ts`: **PASS** (`4/4` tests)
+  - `npx vitest run --config vitest.config.ts test/d1-schema.worker.test.ts`: **PASS**
+  - `npm run build`: **PASS**
+- **Next After Completion:** `Cycle 2 · Phase 02` (Storage Workspace APIs & Bounded Analysis Engine).
+
+### Cycle 2 · Phase 02 — Storage Workspace APIs (`/admin/api/storage/*`) & Bounded Analysis
+
+- **Status:** `COMPLETED` (`2026-11-30`)
+- **Target Findings:** `S-03` API, `S-04`, `S-05`
+- **Features/Fixes Implemented & Post-Patch Audited (`001`):**
+  - **`S-03` API:** Added Zod schemas in `src/worker/routes/requestSchemas.ts` (`StorageAccountCreateRequestSchema`, `StorageAccountPatchRequestSchema`, `StorageFilesDeleteRequestSchema`, `StorageAccountTestRequestSchema`) and `src/worker/routes/adminStorage.ts` (registered in `src/worker/routes/systemAdmin.ts` via `registerAdminStorageRoutes(router)`): `GET/POST/PATCH/DELETE /admin/api/storage/accounts*` (exposing `__builtin_r2__` read-only card + encrypted D1 accounts without secret leaks, resetting stale connection status when endpoint/bucket/credentials change, surfacing `S-08` `key_mismatch` via `credentialStatus` + `409`) and `POST /admin/api/storage/accounts/test` (pre-save inline probe + saved account probe persisting latency/status).
+  - **`S-04` Files Manager API:** Added `GET /admin/api/storage/files` (prefix, `/` delimiter, cursor pagination, search `q`), `GET /admin/api/storage/files/download` (streaming R2/S3 attachment download with `nosniff` + presigned/public link generation), `POST /admin/api/storage/files/upload` (`25 MiB` memory cap, duplicate-key `409`, traversal rejection, `do/` protection unless `confirmProtected=true`), and `DELETE /admin/api/storage/files` (batch delete with `do/` `409 protected-git-object` guard). Every mutating route enforces `sameOriginViolation` + `requireAdminApiViewer`.
+  - **`S-05` Bounded Analysis Engine:** Added `src/worker/storage/analysis.ts` (`analyzeStorageAccount`) + `GET /admin/api/storage/analysis` scanning `maxPages` (`1..10`) under `ANALYSIS_SUBREQUEST_HEADROOM = 100`, breaking usage into `gitPacks`, `gitLoose`, `siteAssets`, and `general`, returning top-20 prefixes and top-20 largest files, and detecting orphaned `do/<id>/` prefixes in `REPO_BUCKET` by comparing against active D1 `repositories` DO IDs (`env.REPO_DO.idFromName(row.doName).toString()`).
+  - **001 Post-Patch Audit Fixes Applied:** Fixed `row.doName` access in `analysis.ts`, upgraded nested prefix grouping (`prefixBucketForScan`) so drilling into `do/` or `repos/` breaks down child prefixes instead of collapsing into one entry, eliminated duplicate `ok` spread (`TS2783`) in `files/download?mode=presign`, allowed raw `Blob` uploads cleanly alongside `File`, failed fast (`403 public-read-only`) on read-only `"public"` buckets prior to buffering `arrayBuffer()` or probing `HEAD`, and replaced deprecated `fetchMock` import in `test/admin-storage.worker.test.ts` with isolate `vi.spyOn(globalThis, "fetch")` covering pre-save + saved `accounts/test`.
+- **Scope-Locked Touch Surface Verified:** `src/worker/storage/analysis.ts`, `src/worker/routes/requestSchemas.ts`, `src/worker/routes/adminStorage.ts`, `src/worker/routes/systemAdmin.ts` (route registration only), `test/admin-storage.worker.test.ts`, `notes/*.md`. **Zero `src/client/*`, Settings (`/admin/settings`), `src/worker/index.ts`, Git DO/protocol, or deploy files touched.**
+- **Verification Gate Proof:**
+  - `npm run format:check`: **PASS**
+  - `npm run typecheck`: **PASS** (`0` errors)
+  - `npm run test`: **PASS** (`16/16` suites, `93/93` tests)
+  - `npx vitest run --config vitest.config.ts test/admin-storage.worker.test.ts test/system-admin.worker.test.ts test/admin-csrf.worker.test.ts test/admin-disclosure.worker.test.ts`: **PASS** (`4/4` files, `41/41` tests)
+  - `npm run build` (`compile_applet`): **PASS**
+- **Next After Completion:** `Cycle 2 · Phase 03` (Admin `Workspace` 3-Page UI + `S-07` fix).
+
+### Cycle 2 · Phase 03 — Admin `Workspace` 3-Page UI & Route/E2E Verification
+
+- **Status:** `COMPLETED` (`2026-11-30`)
+- **Target Findings:** `S-06`, `S-07` (+ `S-08` & `S-04` UI warnings)
+- **Features/Fixes Implemented & Post-Patch Audited (`001`):**
+  - **`S-07` Error Content Negotiation Fix:** Anchored regex in `src/worker/index.ts:396` (`wantsJsonErrorResponse`) to `/^\/[^/]+\/[^/]+\/admin\/(status|storage|debug-state|compaction|pack-refs|refs-kv|purge)$/` so `/admin/storage*` renders SSR HTML `<ErrorPage />` on failures instead of colliding with `/:owner/:repo/admin/storage` JSON routes.
+  - **`S-06` Admin Workspace Navigation:** Added `"storage-accounts" | "storage-files" | "storage-analysis"` to `AdminSettingsSection` & `AdminNavCounts.storageAccounts` in `src/shared/admin/panel.ts`, added a dedicated `Workspace` navigation group (`R2/S3 Accounts` -> `/admin/storage`, `R2 Files Manager` -> `/admin/storage/files`, `R2 Analysis` -> `/admin/storage/analysis`) in `src/client/components/AdminSettingsLayout.tsx` + `src/client/islands/header-menus.tsx` (`Storage Workspace`), keeping `Settings Control Panel` (`/admin/settings`) completely separate and untouched.
+  - **`S-06` + `S-08` 3-Page SSR + Compact Interactive Islands:** Created `src/client/pages/AdminStoragePage.tsx`, `src/client/entries/admin-storage-page.ts`, and `src/client/islands/admin-storage/*` (`types.ts`, `index.tsx`, `AccountsSection.tsx`, `AccountFormModal.tsx`, `FilesManagerSection.tsx`, `AnalysisSection.tsx`), registered `"system-admin-storage"`, `"system-admin-storage-files"`, and `"system-admin-storage-analysis"` in `src/client/entrypoints.ts` + `src/client/server/registry.tsx`, and added SSR routes (`GET /admin/storage`, `GET /admin/storage/files`, `GET /admin/storage/analysis`) inside `src/worker/routes/adminStorage.ts` (enforcing auth redirects `/auth?next=...`, non-admin `303`, zero secret/`goc_stsec_` serialization, `?accountId=` & `?prefix=` deep linking). Implemented compact account CRUD cards with `Test`, `Browse`, `Analyze`, `Edit`, `Remove`, `Add S3 / R2 Account` modal (`Cloudflare R2`, `AWS S3 / S3-Compatible`, `Public S3 / R2 Bucket` presets + pre-save `Test Connection`), `S-08` `credentialStatus === "key_mismatch"` warning banner, R2/S3 file browser with breadcrumb/search/upload (`25 MiB` client+server check)/download/presign/bulk delete + `do/` protected Git confirmation modal, and bounded R2 Analysis dashboard with category progress bars, top prefixes (`Open in Files` jump), largest files, orphan `do/` detector + delete, and pagination `Continue Scan`.
+  - **001 Post-Patch Audit & Live Browser Visual Fixes Applied:** Fixed `@/client/components/ui` prop mismatches (`ErrorBanner`, `EmptyState`, `copyToClipboard`), wired `initialPrefix` end-to-end across `AdminStorageIslandProps`, inspected desktop (`1440x900`) & mobile (`390x844`) Chromium renders via `playwright-cli`, and replaced toolbar `w-full` control inheritance in `AccountsSection.tsx`, `FilesManagerSection.tsx`, and `AnalysisSection.tsx` with compact inline desktop row styling (`r2-*.png` verified single-row alignment, live `Test` connection `Connected · 7ms` inline diagnostic + toast, `0px` horizontal overflow on mobile, `/admin/settings` verified 100% untouched, `0` console errors).
+- **Scope-Locked Touch Surface Verified:** `src/worker/index.ts:396`, `src/shared/admin/panel.ts`, `src/client/components/AdminSettingsLayout.tsx`, `src/client/islands/header-menus.tsx`, `src/client/entrypoints.ts`, `src/client/entries/admin-storage-page.ts`, `src/client/pages/AdminStoragePage.tsx`, `src/client/server/registry.tsx`, `src/client/islands/admin-storage/{types.ts,index.tsx,AccountsSection.tsx,AccountFormModal.tsx,FilesManagerSection.tsx,AnalysisSection.tsx}`, `src/worker/routes/adminStorage.ts`, `test/{admin-panel.test.ts,admin-storage.worker.test.ts}`, `notes/*.md`. **Zero `AdminSettingsPage.tsx`, `admin-settings.tsx`, `git.ts`, `do/repo/*`, or `scripts/cf-auto-deploy*.mjs` files modified.**
+- **Verification Gate Proof (Post Final `src/` Edit):**
+  - `npm run format:check`: **PASS** (`All matched files use Prettier code style!`)
+  - `npm run typecheck`: **PASS** (`0` TS errors, zero `any`/`as unknown as` in storage modules)
+  - `npm run build` (`compile_applet`): **PASS**
+  - `npm run test` (`vitest.unit.config.ts`): **PASS (`16/16` files, `93/93` tests)**
+  - Node suites (`tsx --test` across `storage-s3v4`, `repositories-directory`, `phase04-ui-pwa`, `cf-auto-deploy`, `cloudflare-tier`): **PASS (`29/29` checks)**
+  - Worker suites (`62 / 62` `.worker.test.ts` files — run cleanly in batches due to container execution time):
+    - `npm run test:auth` (`test/auth.worker.test.ts`): **PASS (`1/1` file, `3/3` tests)**
+    - `Batch 1` (24 non-auth control-plane/auth/web files excl. parallel-timeout `phase03-web-git`): **PASS (`24/24` files)**
+    - `Batch 2A` (`phase03-web-git.worker.test.ts` + 19 protocol/streaming/compaction suites): **PASS (`20/20` files, `99/99` tests)**
+    - `Batch 2B` (17 pack/indexer/packed-object-store suites): **PASS (`17/17` files, `84/84` tests)**
+  - Live Browser (`playwright-cli` on `http://localhost:3000`): Verified `/admin/storage`, `/admin/storage/files`, `/admin/storage/analysis` (`1440x900` + `390x844`), live `Test` action on `Built-in Worker REPO_BUCKET (R2)` (`Connected · 7ms`), `R2 Analysis` scan (`12` Git pack objects `17.3 KB`), `/admin/settings` untouched (`0` console/page errors).
+
+---
+
+## Cycle 1 Completed Archive (`2026-11-26` — `5 / 5` Phases)
 
 ### Phase 00 — Baseline Freeze & Forensic Audit
 

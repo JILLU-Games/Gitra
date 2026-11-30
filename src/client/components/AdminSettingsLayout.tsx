@@ -1,9 +1,12 @@
 import type { ReactNode } from "react";
 import {
+  Database,
   FolderGit2,
+  FolderOpen,
   KeyRound,
   LayoutDashboard,
   PanelLeft,
+  PieChart,
   Shield,
   ShieldCheck,
   SlidersHorizontal,
@@ -13,12 +16,21 @@ import {
 } from "lucide-react";
 
 export type AdminSettingsSection =
-  "overview" | "users" | "repositories" | "tokens" | "settings" | "security";
+  | "overview"
+  | "users"
+  | "repositories"
+  | "tokens"
+  | "storage-accounts"
+  | "storage-files"
+  | "storage-analysis"
+  | "settings"
+  | "security";
 
 export type AdminNavCounts = {
   users?: number;
   repositories?: number;
   activeTokens?: number;
+  storageAccounts?: number;
 };
 
 type AdminSettingsLayoutProps = {
@@ -68,6 +80,30 @@ const ADMIN_NAV_GROUPS: readonly NavGroup[] = [
         href: "/admin/tokens",
         icon: KeyRound,
         countKey: "activeTokens",
+      },
+    ],
+  },
+  {
+    heading: "Workspace",
+    items: [
+      {
+        key: "storage-accounts",
+        label: "R2/S3 Accounts",
+        href: "/admin/storage",
+        icon: Database,
+        countKey: "storageAccounts",
+      },
+      {
+        key: "storage-files",
+        label: "R2 Files Manager",
+        href: "/admin/storage/files",
+        icon: FolderOpen,
+      },
+      {
+        key: "storage-analysis",
+        label: "R2 Analysis",
+        href: "/admin/storage/analysis",
+        icon: PieChart,
       },
     ],
   },

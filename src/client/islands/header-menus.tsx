@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ChevronDown,
+  Database,
   FolderGit2,
   KeyRound,
   Lock,
@@ -307,6 +308,14 @@ export function HeaderMenusIsland({
                   >
                     <FolderGit2 className="h-3.5 w-3.5 text-fgMuted" aria-hidden="true" />
                     <span>Admin Repositories</span>
+                  </a>
+                  <a
+                    href="/admin/storage"
+                    role="menuitem"
+                    className="flex items-center gap-2 px-3 py-1.5 text-fgBody no-underline hover:bg-surfaceHover hover:text-fg"
+                  >
+                    <Database className="h-3.5 w-3.5 text-fgMuted" aria-hidden="true" />
+                    <span>R2/S3 Storage Workspace</span>
                   </a>
                   <a
                     href="/admin/settings"

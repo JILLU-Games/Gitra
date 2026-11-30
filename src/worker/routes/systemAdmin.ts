@@ -70,6 +70,7 @@ import { deleteRouteCacheRecord } from "@/worker/repositories/routeCache";
 import { dispatchRepositoryDelete } from "@/worker/tasks/dispatch";
 import { handleRepositoryPatch } from "./authRepositories";
 import { enqueueRouteCacheSync, safeRedirect, summarizeTokens } from "./authShared";
+import { registerAdminStorageRoutes } from "./adminStorage";
 import type { RepositoryDeleteMessage } from "@/worker/tasks/queue";
 import { workerExecutionContext, type AppContext, type AppRouter } from "./hono";
 import {
@@ -1308,4 +1309,6 @@ export function registerSystemAdminRoutes(router: AppRouter) {
 
     return json({ ok: true, id: repositoryId, queued } as const, queued ? 202 : 200);
   });
+
+  registerAdminStorageRoutes(router);
 }

@@ -582,6 +582,9 @@ export function resolveActiveSidebarItem(currentView?: string): SidebarNavKey | 
     case "system-admin":
     case "system-admin-repositories":
     case "system-admin-tokens":
+    case "system-admin-storage":
+    case "system-admin-storage-files":
+    case "system-admin-storage-analysis":
     case "system-admin-settings":
     case "system-admin-security":
       return "admin";

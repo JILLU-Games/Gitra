@@ -21,6 +21,7 @@ export function Header({ currentView, viewer, branding, origin }: HeaderProps) {
   const handle = viewer?.primaryNamespaceSlug ? `@${viewer.primaryNamespaceSlug}` : "Account";
   const isHomeActive = currentView === "home";
   const isExploreActive = currentView === "explore";
+  const isRepositoriesActive = currentView === "repositories";
   const isRepoView =
     currentView === "overview" ||
     currentView === "tree" ||
@@ -28,7 +29,8 @@ export function Header({ currentView, viewer, branding, origin }: HeaderProps) {
     currentView === "commit" ||
     currentView === "commits" ||
     currentView === "admin";
-  const isRepositoriesUnderline = (Boolean(viewer) && isHomeActive) || isRepoView;
+  const isRepositoriesUnderline =
+    isRepositoriesActive || (Boolean(viewer) && isHomeActive) || isRepoView;
   const isNamespacesUnderline = currentView === "namespaces" || currentView === "owner";
   const isExploreUnderline = isExploreActive || (!viewer && isHomeActive);
   const isSignInActive = currentView === "auth-signin";
@@ -79,7 +81,7 @@ export function Header({ currentView, viewer, branding, origin }: HeaderProps) {
               Explore
             </a>
             <a
-              href={viewer ? "/" : "/#repositories"}
+              href="/repositories"
               aria-current={isRepositoriesUnderline ? "page" : undefined}
               className={
                 isRepositoriesUnderline

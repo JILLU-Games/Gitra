@@ -11,7 +11,14 @@ describe("Phase 04 SSR PWA head tags & zero-radius flat design compliance", () =
   });
 
   it("renders PWA manifest/icon head tags and avoids legacy rounded/shadow utility classes on SSR pages", async () => {
-    for (const route of ["/", "/explore", "/namespaces", "/auth", "/nonexistent-owner-404"]) {
+    for (const route of [
+      "/",
+      "/explore",
+      "/repositories",
+      "/namespaces",
+      "/auth",
+      "/nonexistent-owner-404",
+    ]) {
       const res = await SELF.fetch(`${ORIGIN}${route}`);
       expect(res.status === 200 || res.status === 404).toBe(true);
       const html = await res.text();
@@ -26,5 +33,21 @@ describe("Phase 04 SSR PWA head tags & zero-radius flat design compliance", () =
       expect(html).not.toMatch(/\brounded-(?:sm|md|lg|xl|2xl|3xl)\b/);
       expect(html).not.toMatch(/\bshadow-(?:sm|md|lg|xl|2xl)\b/);
     }
+  });
+
+  it("renders the compact /repositories directory page and links to it from the header navigation", async () => {
+    const homeRes = await SELF.fetch(`${ORIGIN}/`);
+    expect(homeRes.status).toBe(200);
+    const homeHtml = await homeRes.text();
+    expect(homeHtml).toContain('href="/repositories"');
+
+    const reposRes = await SELF.fetch(`${ORIGIN}/repositories`);
+    expect(reposRes.status).toBe(200);
+    const reposHtml = await reposRes.text();
+    expect(reposHtml).toContain("<title>Repositories ·");
+    expect(reposHtml).toContain('id="repositoriesSearchInput"');
+    expect(reposHtml).toContain('id="repositoriesNamespaceFilter"');
+    expect(reposHtml).toContain('id="repositoriesLanguageFilter"');
+    expect(reposHtml).toContain('id="repositoriesSortFilter"');
   });
 });

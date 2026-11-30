@@ -13,8 +13,10 @@ import { NamespacesPage, type NamespacesPageProps } from "@/client/pages/Namespa
 import { NotFoundPage } from "@/client/pages/NotFoundPage";
 import { OverviewPage, type OverviewPageProps } from "@/client/pages/OverviewPage";
 import { OwnerPage, type OwnerPageProps } from "@/client/pages/OwnerPage";
+import { RepositoriesPage, type RepositoriesPageProps } from "@/client/pages/RepositoriesPage";
 import { AdminSecurityPage, type AdminSecurityPageProps } from "@/client/pages/AdminSecurityPage";
 import { AdminSettingsPage, type AdminSettingsPageProps } from "@/client/pages/AdminSettingsPage";
+import { AdminStoragePage, type AdminStoragePageProps } from "@/client/pages/AdminStoragePage";
 import { AdminUsersPage, type AdminUsersPageProps } from "@/client/pages/AdminUsersPage";
 import { SystemAdminPage, type SystemAdminPageProps } from "@/client/pages/SystemAdminPage";
 import { TreePage, type TreePageProps } from "@/client/pages/TreePage";
@@ -44,6 +46,12 @@ const views: Record<string, ViewDefinition> = {
     title: "Explore · gitra",
     clientEntrypoints: [clientEntrypoints.shell, clientEntrypoints.homePage],
     render: renderWithProps((props: HomePageProps) => <HomePage {...props} />),
+  },
+  repositories: {
+    kind: "document",
+    title: "Repositories · gitra",
+    clientEntrypoints: [clientEntrypoints.shell, clientEntrypoints.repositoriesPage],
+    render: renderWithProps((props: RepositoriesPageProps) => <RepositoriesPage {...props} />),
   },
   namespaces: {
     kind: "document",
@@ -149,6 +157,24 @@ const views: Record<string, ViewDefinition> = {
     title: "Security & Policies · Control Panel · gitra",
     clientEntrypoints: [clientEntrypoints.shell],
     render: renderWithProps((props: AdminSecurityPageProps) => <AdminSecurityPage {...props} />),
+  },
+  "system-admin-storage": {
+    kind: "document",
+    title: "R2/S3 Accounts · Workspace · Control Panel · gitra",
+    clientEntrypoints: [clientEntrypoints.shell, clientEntrypoints.adminStoragePage],
+    render: renderWithProps((props: AdminStoragePageProps) => <AdminStoragePage {...props} />),
+  },
+  "system-admin-storage-files": {
+    kind: "document",
+    title: "R2 Files Manager · Workspace · Control Panel · gitra",
+    clientEntrypoints: [clientEntrypoints.shell, clientEntrypoints.adminStoragePage],
+    render: renderWithProps((props: AdminStoragePageProps) => <AdminStoragePage {...props} />),
+  },
+  "system-admin-storage-analysis": {
+    kind: "document",
+    title: "R2 Analysis · Workspace · Control Panel · gitra",
+    clientEntrypoints: [clientEntrypoints.shell, clientEntrypoints.adminStoragePage],
+    render: renderWithProps((props: AdminStoragePageProps) => <AdminStoragePage {...props} />),
   },
 };
 

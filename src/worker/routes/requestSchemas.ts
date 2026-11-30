@@ -333,3 +333,127 @@ export const AdminSettingsUpdateRequestSchema = z.preprocess(
     footerText: OptionalStringSchema,
   })
 );
+
+const StorageProviderSchema = z.enum(["r2", "s3", "s3-compatible"]);
+const StorageAccessModeSchema = z.enum(["private", "public", "public-write"]);
+
+export const StorageAccountCreateRequestSchema = z.preprocess(
+  objectOrEmpty,
+  z.object({
+    name: TrimmedStringSchema,
+    provider: z.preprocess(
+      (value) => (value === "r2" || value === "s3" || value === "s3-compatible" ? value : "r2"),
+      StorageProviderSchema
+    ),
+    accessMode: z.preprocess(
+      (value) =>
+        value === "private" || value === "public" || value === "public-write" ? value : "private",
+      StorageAccessModeSchema
+    ),
+    endpointUrl: TrimmedStringSchema,
+    region: TrimmedStringSchema,
+    bucket: TrimmedStringSchema,
+    basePrefix: StringOrEmptySchema,
+    publicBaseUrl: StringOrEmptySchema,
+    forcePathStyle: z.preprocess((value) => value !== false, z.boolean()),
+    accessKeyId: TrimmedStringSchema,
+    secretAccessKey: StringOrEmptySchema,
+    enabled: z.preprocess((value) => value !== false, z.boolean()),
+    notes: StringOrEmptySchema,
+  })
+);
+
+export const StorageAccountPatchRequestSchema = z.preprocess(
+  objectOrEmpty,
+  z.object({
+    name: z.preprocess(
+      (value) => (typeof value === "string" ? value.trim() : undefined),
+      z.string().optional()
+    ),
+    provider: z.preprocess(
+      (value) =>
+        value === "r2" || value === "s3" || value === "s3-compatible" ? value : undefined,
+      StorageProviderSchema.optional()
+    ),
+    accessMode: z.preprocess(
+      (value) =>
+        value === "private" || value === "public" || value === "public-write" ? value : undefined,
+      StorageAccessModeSchema.optional()
+    ),
+    endpointUrl: z.preprocess(
+      (value) => (typeof value === "string" ? value.trim() : undefined),
+      z.string().optional()
+    ),
+    region: z.preprocess(
+      (value) => (typeof value === "string" ? value.trim() : undefined),
+      z.string().optional()
+    ),
+    bucket: z.preprocess(
+      (value) => (typeof value === "string" ? value.trim() : undefined),
+      z.string().optional()
+    ),
+    basePrefix: OptionalStringSchema,
+    publicBaseUrl: OptionalStringSchema,
+    forcePathStyle: OptionalBooleanSchema,
+    accessKeyId: z.preprocess(
+      (value) => (typeof value === "string" ? value.trim() : undefined),
+      z.string().optional()
+    ),
+    secretAccessKey: OptionalStringSchema,
+    clearCredentials: OptionalBooleanSchema,
+    enabled: OptionalBooleanSchema,
+    notes: OptionalStringSchema,
+  })
+);
+
+export const StorageAccountTestRequestSchema = z.preprocess(
+  objectOrEmpty,
+  z.object({
+    accountId: z.preprocess(
+      (value) => (typeof value === "string" ? value.trim() : undefined),
+      z.string().optional()
+    ),
+    provider: z.preprocess(
+      (value) =>
+        value === "r2" || value === "s3" || value === "s3-compatible" ? value : undefined,
+      StorageProviderSchema.optional()
+    ),
+    accessMode: z.preprocess(
+      (value) =>
+        value === "private" || value === "public" || value === "public-write" ? value : undefined,
+      StorageAccessModeSchema.optional()
+    ),
+    endpointUrl: z.preprocess(
+      (value) => (typeof value === "string" ? value.trim() : undefined),
+      z.string().optional()
+    ),
+    region: z.preprocess(
+      (value) => (typeof value === "string" ? value.trim() : undefined),
+      z.string().optional()
+    ),
+    bucket: z.preprocess(
+      (value) => (typeof value === "string" ? value.trim() : undefined),
+      z.string().optional()
+    ),
+    basePrefix: OptionalStringSchema,
+    publicBaseUrl: OptionalStringSchema,
+    forcePathStyle: OptionalBooleanSchema,
+    accessKeyId: z.preprocess(
+      (value) => (typeof value === "string" ? value.trim() : undefined),
+      z.string().optional()
+    ),
+    secretAccessKey: OptionalStringSchema,
+  })
+);
+
+export const StorageFilesDeleteRequestSchema = z.preprocess(
+  objectOrEmpty,
+  z.object({
+    accountId: TrimmedStringSchema,
+    keys: z.preprocess(
+      (value) => (Array.isArray(value) ? value.filter((item) => typeof item === "string") : []),
+      z.array(z.string()).min(1).max(200)
+    ),
+    confirmProtected: z.preprocess((value) => value === true, z.boolean()),
+  })
+);

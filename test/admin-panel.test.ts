@@ -198,6 +198,9 @@ describe("admin panel pure helpers", () => {
     expect(resolveActiveSidebarItem("system-admin-tokens")).toBe("admin");
     expect(resolveActiveSidebarItem("system-admin-settings")).toBe("admin");
     expect(resolveActiveSidebarItem("system-admin-security")).toBe("admin");
+    expect(resolveActiveSidebarItem("system-admin-storage")).toBe("admin");
+    expect(resolveActiveSidebarItem("system-admin-storage-files")).toBe("admin");
+    expect(resolveActiveSidebarItem("system-admin-storage-analysis")).toBe("admin");
     expect(resolveActiveSidebarItem("system-admin-users")).toBe("admin-users");
     expect(resolveActiveSidebarItem("auth-signin")).toBeNull();
   });

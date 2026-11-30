@@ -122,6 +122,34 @@ const BOOTSTRAP_STATEMENTS: readonly string[] = [
     FOREIGN KEY (pat_id) REFERENCES personal_access_tokens(id) ON UPDATE no action ON DELETE cascade,
     CONSTRAINT chk_pat_global_grants_level CHECK(level IN ('pull','push'))
   )`,
+  `CREATE TABLE IF NOT EXISTS storage_accounts (
+    id text PRIMARY KEY NOT NULL,
+    name text NOT NULL,
+    provider text NOT NULL,
+    access_mode text NOT NULL,
+    endpoint_url text NOT NULL,
+    region text DEFAULT 'auto' NOT NULL,
+    bucket text NOT NULL,
+    base_prefix text DEFAULT '' NOT NULL,
+    public_base_url text DEFAULT '' NOT NULL,
+    force_path_style integer DEFAULT true NOT NULL,
+    access_key_id_enc text DEFAULT '' NOT NULL,
+    secret_access_key_enc text DEFAULT '' NOT NULL,
+    access_key_preview text DEFAULT '' NOT NULL,
+    enabled integer DEFAULT true NOT NULL,
+    notes text DEFAULT '' NOT NULL,
+    last_status text DEFAULT 'untested' NOT NULL,
+    last_checked_at integer,
+    last_latency_ms integer,
+    last_error text DEFAULT '' NOT NULL,
+    created_by text DEFAULT 'admin' NOT NULL,
+    created_at integer NOT NULL,
+    updated_at integer NOT NULL,
+    CONSTRAINT "chk_storage_accounts_provider" CHECK("provider" IN ('r2','s3','s3-compatible')),
+    CONSTRAINT "chk_storage_accounts_access_mode" CHECK("access_mode" IN ('private','public','public-write')),
+    CONSTRAINT "chk_storage_accounts_last_status" CHECK("last_status" IN ('untested','connected','error'))
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_storage_accounts_enabled_updated ON storage_accounts (enabled, updated_at)`,
   // Record formal Drizzle migrations in Wrangler's `d1_migrations` table
   // so subsequent `wrangler d1 migrations apply` or Vitest `applyD1Migrations`
   // calls treat the bootstrapped schema as already applied instead of failing
@@ -135,6 +163,7 @@ const BOOTSTRAP_STATEMENTS: readonly string[] = [
   `INSERT OR IGNORE INTO "d1_migrations" (name) VALUES ('0001_outgoing_vin_gonzales.sql')`,
   `INSERT OR IGNORE INTO "d1_migrations" (name) VALUES ('0002_curvy_skreet.sql')`,
   `INSERT OR IGNORE INTO "d1_migrations" (name) VALUES ('0003_chief_stellaris.sql')`,
+  `INSERT OR IGNORE INTO "d1_migrations" (name) VALUES ('0004_cultured_molly_hayes.sql')`,
 ];
 
 const ensuredDatabases = new WeakMap<D1Database, Promise<void>>();
@@ -185,6 +214,52 @@ async function runSchemaCheck(db: D1Database): Promise<void> {
         ),
         db.prepare(
           `INSERT OR IGNORE INTO "d1_migrations" (name) VALUES ('0003_chief_stellaris.sql')`
+        ),
+      ]);
+    }
+    const storageTbl = await db
+      .prepare(
+        `SELECT COUNT(*) AS hasTable
+         FROM sqlite_master
+         WHERE type = 'table' AND name = 'storage_accounts'`
+      )
+      .first<{ hasTable: number }>();
+    if (storageTbl && storageTbl.hasTable === 0) {
+      await db.batch([
+        db.prepare(
+          `CREATE TABLE IF NOT EXISTS storage_accounts (
+            id text PRIMARY KEY NOT NULL,
+            name text NOT NULL,
+            provider text NOT NULL,
+            access_mode text NOT NULL,
+            endpoint_url text NOT NULL,
+            region text DEFAULT 'auto' NOT NULL,
+            bucket text NOT NULL,
+            base_prefix text DEFAULT '' NOT NULL,
+            public_base_url text DEFAULT '' NOT NULL,
+            force_path_style integer DEFAULT true NOT NULL,
+            access_key_id_enc text DEFAULT '' NOT NULL,
+            secret_access_key_enc text DEFAULT '' NOT NULL,
+            access_key_preview text DEFAULT '' NOT NULL,
+            enabled integer DEFAULT true NOT NULL,
+            notes text DEFAULT '' NOT NULL,
+            last_status text DEFAULT 'untested' NOT NULL,
+            last_checked_at integer,
+            last_latency_ms integer,
+            last_error text DEFAULT '' NOT NULL,
+            created_by text DEFAULT 'admin' NOT NULL,
+            created_at integer NOT NULL,
+            updated_at integer NOT NULL,
+            CONSTRAINT "chk_storage_accounts_provider" CHECK("provider" IN ('r2','s3','s3-compatible')),
+            CONSTRAINT "chk_storage_accounts_access_mode" CHECK("access_mode" IN ('private','public','public-write')),
+            CONSTRAINT "chk_storage_accounts_last_status" CHECK("last_status" IN ('untested','connected','error'))
+          )`
+        ),
+        db.prepare(
+          `CREATE INDEX IF NOT EXISTS idx_storage_accounts_enabled_updated ON storage_accounts (enabled, updated_at)`
+        ),
+        db.prepare(
+          `INSERT OR IGNORE INTO "d1_migrations" (name) VALUES ('0004_cultured_molly_hayes.sql')`
         ),
       ]);
     }

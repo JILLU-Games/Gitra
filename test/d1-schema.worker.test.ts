@@ -6,6 +6,8 @@ import { createDb } from "@/worker/db/d1/client";
 import { ensureD1Schema } from "@/worker/db/d1/bootstrap";
 import {
   claimNamespace,
+  deleteStorageAccountById,
+  findStorageAccountById,
   findNamespaceBySlug,
   findNamespaceDirectoryMeta,
   findPatByPrefix,
@@ -18,12 +20,16 @@ import {
   insertPatGlobalGrant,
   insertPatWithGrants,
   insertRepositoryIfNew,
+  insertStorageAccount,
   insertUserIfNew,
   listNamespacesForUser,
   listPatsForUser,
   listRepositoriesForNamespace,
   listRepositoriesForUser,
+  listStorageAccounts,
   revokePatById,
+  updateStorageAccount,
+  updateStorageAccountCheckStatus,
   upsertNamespaceDirectoryMeta,
   upsertNamespaceProfileMeta,
   upsertRepositoryMeta,
@@ -199,6 +205,7 @@ describe("D1 schema + DAL round-trips", () => {
         "personal_access_tokens",
         "repositories",
         "repository_meta",
+        "storage_accounts",
         "users",
       ])
     );
@@ -278,7 +285,54 @@ describe("D1 schema + DAL round-trips", () => {
     });
     expect((await findPatGlobalGrant(env.DB, "pat-global-schema"))?.level).toBe("push");
 
-    // Verify bootstrap.ts also creates all 11 tables and seeds both migrations on an empty D1 instance.
+    // Verify storage_accounts CRUD round-trip
+    const insertedStorage = await insertStorageAccount(db, {
+      id: "st_01",
+      name: "Backup R2",
+      provider: "r2",
+      accessMode: "private",
+      endpointUrl: "https://acct.r2.cloudflarestorage.com",
+      region: "auto",
+      bucket: "backups",
+      basePrefix: "git/",
+      publicBaseUrl: "",
+      forcePathStyle: true,
+      accessKeyIdEnc: "goc_stsec_key",
+      secretAccessKeyEnc: "goc_stsec_sec",
+      accessKeyPreview: "AKIA...1234",
+      enabled: true,
+      notes: "Nightly backup",
+      lastStatus: "untested",
+      lastCheckedAt: null,
+      lastLatencyMs: null,
+      lastError: "",
+      createdBy: "user-meta",
+      createdAt: now,
+      updatedAt: now,
+    });
+    expect(insertedStorage?.id).toBe("st_01");
+    expect((await findStorageAccountById(db, "st_01"))?.bucket).toBe("backups");
+    expect((await listStorageAccounts(db)).map((r) => r.id)).toContain("st_01");
+
+    const updatedStorage = await updateStorageAccount(db, "st_01", {
+      name: "Backup R2 Primary",
+      updatedAt: now + 10,
+    });
+    expect(updatedStorage?.name).toBe("Backup R2 Primary");
+
+    const checkedStorage = await updateStorageAccountCheckStatus(db, "st_01", {
+      lastStatus: "connected",
+      lastCheckedAt: now + 20,
+      lastLatencyMs: 42,
+      lastError: "",
+    });
+    expect(checkedStorage?.lastStatus).toBe("connected");
+    expect(checkedStorage?.lastLatencyMs).toBe(42);
+
+    expect((await deleteStorageAccountById(db, "st_01"))?.id).toBe("st_01");
+    expect(await findStorageAccountById(db, "st_01")).toBeUndefined();
+
+    // Verify bootstrap.ts also creates all 12 tables and seeds 0000..0004 on an empty D1 instance.
     const capturedSql: string[] = [];
     const fakeD1 = {
       prepare(sql: string) {
@@ -303,7 +357,36 @@ describe("D1 schema + DAL round-trips", () => {
     expect(joined).toContain("repository_meta");
     expect(joined).toContain("namespace_directory_meta");
     expect(joined).toContain("pat_global_grants");
+    expect(joined).toContain("storage_accounts");
     expect(joined).toContain("0000_gray_supernaut.sql");
     expect(joined).toContain("0001_outgoing_vin_gonzales.sql");
+    expect(joined).toContain("0004_cultured_molly_hayes.sql");
+
+    // Verify existing-DB upgrade branch (presentCount >= 5, storage_accounts missing).
+    const upgradeSql: string[] = [];
+    const existingD1 = {
+      prepare(sql: string) {
+        return {
+          sql,
+          async first() {
+            if (sql.includes("presentCount")) return { presentCount: 5 };
+            if (sql.includes("hasCol")) return { hasCol: 1 };
+            if (sql.includes("hasTable")) return { hasTable: 0 };
+            return null;
+          },
+        };
+      },
+      async batch(statements: Array<{ sql: string }>) {
+        for (const stmt of statements) {
+          upgradeSql.push(stmt.sql);
+        }
+        return [];
+      },
+    } as unknown as D1Database;
+
+    await ensureD1Schema(existingD1);
+    const joinedUpgrade = upgradeSql.join("\n");
+    expect(joinedUpgrade).toContain("CREATE TABLE IF NOT EXISTS storage_accounts");
+    expect(joinedUpgrade).toContain("0004_cultured_molly_hayes.sql");
   });
 });
